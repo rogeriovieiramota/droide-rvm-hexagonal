@@ -1,0 +1,322 @@
+https://copilot.microsoft.com/chats/GrCtKm5N2meA7cLYeXEVY
+
+├── PessoaApplication.java                  # Classe principal @SpringBootApplication
+├── domain/                                 # Núcleo puro (não depende de nada externo)
+│   ├── model/
+│   │   └── Pessoa.java                     # Entidade de domínio (com regras de negócio)
+│   ├── exception/
+│   │   ├── PessoaNotFoundException.java
+│   │   └── NegocioException.java
+│   └── valueobject/ (opcional)
+│       └── Cpf.java                        # Exemplo de Value Object
+│
+├── application/                            # Orquestração de casos de uso (Use Cases)
+│   ├── port/                               # Ports (interfaces)
+│   │   ├── in/                             # Driven by (entrada) - Input Ports
+│   │   │   ├── ConsultarPessoaUseCase.java
+│   │   │   ├── ListarPessoasUseCase.java
+│   │   │   ├── GerarRelatorioPessoasUseCase.java
+│   │   │   ├── IncluirPessoaUseCase.java
+│   │   │   ├── AlterarPessoaUseCase.java
+│   │   │   └── ExcluirPessoaUseCase.java
+│   │   │
+│   │   └── out/                            # Driving (saída) - Output Ports
+│   │       └── PessoaRepositoryPort.java   # Interface do repositório (abstração)
+│   │
+│   └── service/                            # Implementação dos Use Cases
+│       └── PessoaService.java              # Implementa todos os *UseCase (ou um por classe)
+│
+├── infrastructure/                         # Adaptadores (tecnologia específica)
+│   ├── adapter/
+│   │   ├── in/                             # Adaptadores de entrada (Driving Adapters)
+│   │   │   └── rest/                       # REST Controllers
+│   │   │       ├── PessoaController.java
+│   │   │       ├── dto/                    # DTOs específicos da API
+│   │   │       │   ├── request/
+│   │   │       │   └── response/
+│   │   │       └── mapper/                 # MapStruct ou manual (PessoaMapper)
+│   │   │
+│   │   └── out/                            # Adaptadores de saída (Driven Adapters)
+│   │       └── persistence/
+│   │           ├── jpa/                    # Implementação com Spring Data JPA + Hibernate
+│   │           │   ├── entity/
+│   │           │   │   └── PessoaEntity.java
+│   │           │   ├── repository/
+│   │           │   │   └── PessoaJpaRepository.java  # extends JpaRepository
+│   │           │   └── mapper/
+│   │           │       └── PessoaEntityMapper.java
+│   │           │
+│   │           └── PessoaRepositoryAdapter.java  # Implementa PessoaRepositoryPort
+│   │
+│   └── config/                             # Configurações Spring
+│       ├── HexagonalConfig.java            # Beans manuais se necessário
+│       ├── JpaConfig.java
+│       └── RestExceptionHandler.java       # Handler global de exceções
+│
+└── common/ (opcional)
+    └── util/
+    └── annotation/
+
+
+==============================================================================================================================
+
+    Arquitetura Hexagonal da sua Aplicação
+
+
+    ┌─────────────────────────────────────────────────────────────────────────┐
+    │                          ADAPTER DE ENTRADA (IN)                        │
+    │                                                                         │
+    │  ┌──────────────────────────────────────────────────────────────────┐   │
+    │  │                     REST API - PessoaController                  │   │
+    │  │  GET /api/pessoas/{cpf}  |  GET /api/pessoas  |  POST  |  PUT    │   │
+    │  └──────────────────────────────────────────────────────────────────┘   │
+    │                                    ↓                                    │
+    └─────────────────────────────────────────────────────────────────────────┘
+                                        ↓
+            ┌───────────────────────────────────────────────────┐
+            │                                                   │
+            │           USE CASES (PORT IN) - Interfaces        │
+            │  ┌─────────────────────────────────────────────┐  │
+            │  │ • ConsultarPessoaUseCase                    │  │
+            │  │ • ListarPessoasUseCase                      │  │
+            │  │ • GerarRelatorioPessoasUseCase              │  │
+            │  │ • IncluirPessoaUseCase                      │  │
+            │  │ • AlterarPessoaUseCase                      │  │
+            │  │ • ExcluirPessoaUseCase                      │  │
+            │  └─────────────────────────────────────────────┘  │
+            │                                                   │
+            └───────────────────────────────────────────────────┘
+                                ↓
+                     ┌──────────────────────┐
+                     │   HEXÁGONO CENTRAL   │
+                     │                      │
+            ┌────────┤   PessoaService      ├────────┐
+            │        │    (Implementação    │        │
+            │        │    dos Use Cases)    │        │
+            │        └──────────────────────┘        │
+            │                                        │
+            │         DOMAIN (NÚCLEO)                │
+            │    Pessoa, Cpf, Exceções               │
+            │                                        │
+            └────────────────────────────────────────┘
+                    ↓                          ↑
+    ┌───────────────────────────────────────────────────────────────────────┐
+    │                          ADAPTER DE SAÍDA (OUT)                       │
+    │                                                                       │
+    │  ┌─────────────────────────────────────────────────────────────────┐  │
+    │  │          PORT OUT - PessoaRepositoryPort (Interface)            │  │
+    │  │  • buscarPorCpf(String)    • listarTodas()                      │  │
+    │  │  • salvar(Pessoa)          • excluirPorCpf(String)              │  │
+    │  │  • existePorCpf(String)                                         │  │
+    │  └─────────────────────────────────────────────────────────────────┘  │
+    │                                 ↓                                     │
+    │  ┌─────────────────────────────────────────────────────────────────┐  │
+    │  │    PessoaRepositoryAdapter (Implementação do Port)              │  │
+    │  │              └→ PessoaJpaRepository (Spring Data JPA)           │  │
+    │  └─────────────────────────────────────────────────────────────────┘  │
+    │                                 ↓                                     │
+    │  ┌─────────────────────────────────────────────────────────────────┐  │
+    │  │              🗄️  BANCO DE DADOS (MySQL)                         │  │
+    │  │                  Tabela: pessoa                                 │  │
+    │  └─────────────────────────────────────────────────────────────────┘  │
+    │                                                                       │
+    └───────────────────────────────────────────────────────────────────────┘
+
+    Fluxo de uma Requisição (Exemplo: Incluir Pessoa)
+
+    1. Cliente HTTP
+       ↓
+    2. POST /api/pessoas (PessoaController)
+       ↓
+    3. PessoaController.incluir(PessoaRequest)
+       ↓
+    4. Mapper: PessoaRequest → Pessoa (Domain)
+       ↓
+    5. IncluirPessoaUseCase.incluir(Pessoa)
+       ↓
+    6. PessoaService.incluir(Pessoa)
+       ├─ Valida: pessoa já existe? → NegocioException
+       ├─ Chama Port: pessoaRepositoryPort.salvar(pessoa)
+       ↓
+    7. PessoaRepositoryAdapter.salvar(Pessoa)
+       ├─ Converte para PessoaEntity (JPA)
+       ├─ Chama: pessoaJpaRepository.save(entity)
+       ↓
+    8. JPA/Hibernate salva no MySQL
+       ↓
+    9. Retorna Pessoa persistida
+       ↓
+    10. Mapper: Pessoa → PessoaResponse
+        ↓
+    11. HTTP 201 Created + PessoaResponse JSON
+
+=============================================================================================================================
+
+Resumo da Arquitetura:
+
+Componente                    Responsabilidade
+
+REST API                      Recebe requisições HTTP e mapeia para casos de uso
+Use Cases (Ports IN)          Define contrato do que a aplicação faz
+PessoaService                 Orquestra a lógica de negócio e validações
+Domain (Pessoa, Cpf)          Contém regras de negócio e entidades
+Repository Port (OUT)         Define contrato de persistência
+Repository Adapter            Implementa persistência em JPA/MySQL
+
+A arquitetura isola completamente o domínio (Pessoa, Cpf) da infraestrutura (HTTP, banco de dados)
+através dos Ports, facilitando testes e mudanças futuras
+
+=============================================================================================================================
+
+                                    ┌─────────────────────────────────────┐
+                                    │   ARQUITETURA HEXAGONAL PESSOA      │
+                                    │      (Mapa Mental)                  │
+                                    └─────────────────────────────────────┘
+                                                    │
+                    ┌───────────────────────────────┼───────────────────────────────┐
+                    │                               │                               │
+            ┌───────▼────────┐          ┌───────────▼──────────┐          ┌────────▼────────┐
+            │   ADAPTERS     │          │   CORE (HEXÁGONO)    │          │  PORTS & CASOS  │
+            │   (Entrada)    │          │                      │          │   DE USO        │
+            └────────────────┘          └──────────────────────┘          └─────────────────┘
+                    │                               │                             │
+                    │                               │                             │
+         ┌──────────┴──────────┐       ┌────────────┴───────────┐       ┌─────────┴──────┐
+         │                     │       │                        │       │                │
+    ┌────▼───────┐    ┌────────▼──┐  ┌─▼──────────┐  ┌──────────▼─┐  ┌──▼─────────────┐  │
+    │ REST API   │    │ Mapper    │  │ PessoaServ │  │   Domain   │  │ UseCase Port   │  │
+    │ Controller │    │           │  │            │  │   Model    │  │ (Interface)    │  │
+    ├────────────┤    ├───────────┤  ├────────────┤  ├────────────┤  ├────────────────┤  │
+    │ GET        │    │Request →  │  │ Orquestra  │  │ • Pessoa   │  │ • Consultar    │  │
+    │ POST       │    │ Domain    │  │ Lógica     │  │ • Cpf      │  │ • Listar       │  │
+    │ PUT        │    │ Domain →  │  │ Negócio    │  │ • Exceções │  │ • Gerar Rel.   │  │
+    │ DELETE     │    │ Response  │  │ Validação  │  │            │  │ • Incluir      │  │
+    │            │    │           │  │            │  │            │  │ • Alterar      │  │
+    │ /api/      │    │           │  │ Persiste   │  │            │  │ • Excluir      │  │
+    │ pessoas    │    │           │  │ no Port    │  │            │  │                │  │
+    └────────────┘    └───────────┘  └────────────┘  └────────────┘  └────────────────┘  │
+         │                               │                               │               │
+         └───────────────┬───────────────┴───────────────┬───────────────┘               │
+                         │                               │                               │
+                         │                               └───────────────────────────────┘
+                         │
+                    ┌────▼──────────────────────────────┐
+                    │  ADAPTERS (Saída/Persistência)    │
+                    ├───────────────────────────────────┤
+                    │ • PessoaRepositoryAdapter         │
+                    │ • Implementa RepositoryPort       │
+                    │ • Traduz Pessoa → PessoaEntity    │
+                    └────┬──────────────────────────────┘
+                         │
+            ┌───────────┬┴───────────┬───────────────┐
+            │           │            │               │
+        ┌───▼──┐  ┌─────▼──┐   ┌─────▼────┐  ┌──────▼─────┐
+        │ JPA  │  │Hibernat│   │  Spring  │  │   MySQL    │
+        │      │  │        │   │  Data    │  │  Database  │
+        └──────┘  └────────┘   └──────────┘  └────────────┘
+
+
+Versão Mapa Mental Expandido:
+
+                           🎯 PESSOA SYSTEM
+                                  │
+                ┌─────────────────┼─────────────────┐
+                │                 │                 │
+            🌐 INPUT          🧠 CORE             📤 OUTPUT
+            (Entrada)         (Domínio)          (Saída)
+                │                 │                  │
+                ├─────────┐       ├─────────┐        ├─────────┐
+                │         │       │         │        │         │
+            REST API    Mapper   Service   Domain    Ports    Adapter
+                │         │           │         │       │        │
+                ├─GET     │·Request   │·Orchestr│·Pessoa│·Define │·Implement
+                │·POST    │ toDomain  │ ação    │·Cpf   │ Interface
+                │·PUT     │·Response  │·Lógica  │·Exception
+                │·DELETE  │ toResponse│·Validação
+                │         │           │         │      │        │
+                │         │           │         │      │        │
+            PessoaCtrl  PessoaMap PessoaServ Pessoa UseCase PessoaRepoAdap
+                                                                 │
+                                                    ┌────────────┼──────────┐
+                                                    │            │          │
+                                            PessoaJpaRepo   Hibernate  MySQLDB
+
+
+Mapa Mental com Fluxo de Dados:
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                          FLUXO COMPLETO DA REQUISIÇÃO                        │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+CLIENT
+  │
+  └─→ HTTP REQUEST (POST /api/pessoas)
+        │
+        └─→ 🌐 PessoaController (Adapter IN)
+              │
+              ├─ Recebe: PessoaRequest (JSON)
+              │
+              └─→ 🔄 PessoaMapper
+                    │
+                    ├─ Converte Request → Pessoa (Domain)
+                    │
+                    └─→ 📋 IncluirPessoaUseCase (Port IN)
+                          │
+                          └─→ ⚙️  PessoaService
+                                │
+                                ├─ Valida: CPF único?
+                                │
+                                ├─ Se erro → NegocioException
+                                │
+                                └─→ 🔌 PessoaRepositoryPort (Port OUT)
+                                      │
+                                      └─→ 🔄 PessoaRepositoryAdapter
+                                            │
+                                            └─→ 🗄️  JPA/Hibernate
+                                                  │
+                                                  └─→ 💾 MySQL Database
+                                                        │
+                                                        └─→ INSERT pessoa
+                                                              │
+                                                              └─→ ✅ ID gerado
+                                                                    │
+                                ┌─────────────────────────────────┘
+                                │ (Retorna pela cadeia)
+                                │
+                                └─→ 🔄 PessoaMapper
+                                      │
+                                      └─ Converte Pessoa → PessoaResponse (JSON)
+                                            │
+                                            └─→ 🌐 PessoaController
+                                                  │
+                                                  └─→ HTTP RESPONSE (201 Created)
+                                                        │
+                                                        └─→ CLIENT
+
+Mapa Mental - Componentes Principais:
+
+                           PESSOA APPLICATION
+                                  │
+                ┌─────────────────┬──────────────┬──────────────┐
+                │                 │              │              │
+           ENTRADA           PROCESSAMENTO      SAÍDA         DADOS
+                │                 │              │              │
+                │                 │              │              │
+        ┌───────▼────────┐  ┌─────▼──────┐  ┌──▼────────┐  ┌──▼────────┐
+        │   REST         │  │  SERVICE   │  │ REPOSITORY│  │  DATABASE │
+        │   (HTTP)       │  │  (Lógica)  │  │ (Adapter) │  │  (Storage)│
+        ├────────────────┤  ├────────────┤  ├───────────┤  ├───────────┤
+        │                │  │            │  │           │  │           │
+        │ • Controller   │  │ • Validação│  │ • JPA     │  │ • Pessoa  │
+        │ • Mapper       │  │ • Orquestr │  │ • HQL     │  │ • Audit   │
+        │ • DTOs (Req)   │  │ • Exceções │  │ • Mapping │  │ • Index   │
+        │ • Validação    │  │            │  │           │  │           │
+        │                │  │            │  │           │  │           │
+        └────────────────┘  └────────────┘  └───────────┘  └───────────┘
+             │                    │              │              │
+             │                    │              │              │
+         UseCase            PessoaService    RepositoryPort    MySQL
+          Ports             (Implementação)   (Interface)    (Físico)
+
+
+
